@@ -1,5 +1,4 @@
-﻿using Frosty.Controls;
-using Frosty.Core;
+﻿using Frosty.Core;
 using Frosty.Core.Screens;
 using Frosty.Core.Viewport;
 using Frosty.Hash;
@@ -7,20 +6,15 @@ using FrostySdk;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 using MeshSetPlugin.Resources;
-using MeshSetPlugin.Screens;
 using MeshSetPlugin.ShaderData;
 using SharpDX;
 using SharpDX.Direct3D;
 using SharpDX.Direct3D11;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Runtime.Remoting.Messaging;
-using System.Security.Cryptography;
-using System.Windows.Input;
 using D3D11 = SharpDX.Direct3D11;
 
 namespace MeshSetPlugin.Render
@@ -474,7 +468,11 @@ namespace MeshSetPlugin.Render
                     {
                         bool flipped = transform.ScaleVector.X < 0 || transform.ScaleVector.Y < 0 || transform.ScaleVector.Z < 0;
                         bool doubleSided = perm.PermutationData.DoubleSided;
-                        context.Rasterizer.State = D3DUtils.CreateRasterizerState(doubleSided ? CullMode.None : flipped ? CullMode.Front : CullMode.Back);
+
+                        CullMode cullMode = doubleSided ? CullMode.None : flipped ? CullMode.Front : CullMode.Back;
+                        FillMode fillMode = (renderState.CurrentScreen.RenderMode == DebugRenderMode.Wireframe) ? FillMode.Wireframe : FillMode.Solid;
+
+                        context.Rasterizer.State = D3DUtils.CreateRasterizerState(cullMode, fillMode: fillMode);
 
                         // dont own many frostbite games so i cant really check other games lol
                         int boneCount = 0;
