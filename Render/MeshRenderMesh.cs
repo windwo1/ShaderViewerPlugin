@@ -16,9 +16,10 @@ namespace MeshSetPlugin.Render
 
         public MeshRenderMesh(RenderCreateState2 state, MeshSet meshSet, MeshMaterialCollection materials, MeshRenderSkeleton skeleton)
         {
-            foreach (MeshSetLod lod in meshSet.Lods)
+            for (int i = 0; i < meshSet.Lods.Count; i++)
             {
-                MeshRenderLod renderLod = new MeshRenderLod(state, lod, materials, skeleton, ref permutations);
+                MeshSetLod lod = meshSet.Lods[i];
+                MeshRenderLod renderLod = new MeshRenderLod(state, lod, materials, skeleton, i, ref permutations);
                 lods.Add(renderLod);
             }
 

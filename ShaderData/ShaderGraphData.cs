@@ -119,7 +119,7 @@ namespace MeshSetPlugin.ShaderData
                     desc.SourceBlend = BlendOption.Zero;
                     desc.DestinationBlend = BlendOption.SourceColor;
                     desc.SourceAlphaBlend = BlendOption.Zero;
-                    desc.DestinationAlphaBlend = BlendOption.SourceColor;
+                    desc.DestinationAlphaBlend = BlendOption.SourceAlpha;
                     break;
 
                 default:

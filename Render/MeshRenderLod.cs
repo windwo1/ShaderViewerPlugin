@@ -39,14 +39,16 @@ namespace MeshSetPlugin.Render
         private MeshSetLod meshLod;
         private MeshMaterialCollection materialCollection;
         private RenderCreateState2 renderState;
+        private int lodIndex;
 
         private Dictionary<string, ShaderPermutation> permutations = new Dictionary<string, ShaderPermutation>();
 
-        public MeshRenderLod(RenderCreateState2 state, MeshSetLod lod, MeshMaterialCollection materials, MeshRenderSkeleton skeleton, ref Dictionary<string, ShaderPermutation> perms)
+        public MeshRenderLod(RenderCreateState2 state, MeshSetLod lod, MeshMaterialCollection materials, MeshRenderSkeleton skeleton, int lodIdx, ref Dictionary<string, ShaderPermutation> perms)
         {
             meshLod = lod;
             materialCollection = materials;
             renderState = state;
+            lodIndex = lodIdx;
             permutations = perms;
 
             byte[] chunkData = GetChunkData();
@@ -72,10 +74,8 @@ namespace MeshSetPlugin.Render
 
                     MeshMaterial material = materials[section.MaterialId];
                     EbxAssetEntry shaderAsset = App.AssetManager.GetEbxEntry(material.Shader.External.FileGuid);
-                    if (shaderAsset == null)
-                        continue;
 
-                    ShaderPermutation permutation = state.ShaderLibrary.GetUserShader(shaderAsset.Name, section.GeometryDeclDesc[0], false);
+                    ShaderPermutation permutation = state.ShaderLibrary.GetUserShader(shaderAsset == null ? "" : shaderAsset.Name, section.GeometryDeclDesc[0], false);
 
                     MeshRenderSection renderSection = new MeshRenderSection();
                     if (permutation != null)
@@ -203,7 +203,7 @@ namespace MeshSetPlugin.Render
             if (graphInfo.RenderPaths.Count < 1)
                 return null;
 
-            var renderPath = graphInfo.RenderPaths.Count == 0 ?
+            var renderPath = graphInfo.RenderPaths.Count == 1 ?
                 graphInfo.RenderPaths.FirstOrDefault() :
                 graphInfo.RenderPaths.FirstOrDefault(p => p.RenderPathName == "ShaderRenderPath_Dx11");
 
@@ -243,7 +243,7 @@ namespace MeshSetPlugin.Render
 
             if (perm == null)
             {
-                if (renderSection.IsShaderValid)
+                if (lodIndex == 0)
                 {
                     App.Logger.LogError($"The shader {shaderAsset.DisplayName} is not valid for the section {section.Name}");
                 }
@@ -399,14 +399,8 @@ namespace MeshSetPlugin.Render
             if (renderPath == MeshRenderPath.Forward)
             {
                 // draw opaque objects first, then transparent objects
-                foreach (var section in sections.Where(s => s.Permutation.ShaderType.Contains("opaque")))
-                {
-                    renderedSections.Add(section);
-                }
-                foreach (var section in sections.Where(s => !s.Permutation.ShaderType.Contains("opaque")))
-                {
-                    renderedSections.Add(section);
-                }
+                renderedSections.AddRange(sections.Where(s => s.Permutation != null && s.Permutation.ShaderType.Contains("opaque")));
+                renderedSections.AddRange(sections.Where(s => s.Permutation != null && !s.Permutation.ShaderType.Contains("opaque")));
             }
             else
             {
@@ -474,15 +468,13 @@ namespace MeshSetPlugin.Render
 
                         context.Rasterizer.State = D3DUtils.CreateRasterizerState(cullMode, fillMode: fillMode);
 
-                        // dont own many frostbite games so i cant really check other games lol
                         int boneCount = 0;
-                        if (ProfilesLibrary.DataVersion <= (int)ProfileVersion.PlantsVsZombiesGardenWarfare)
+                        bool useVec4Bones = false;
+                        var function = perm.PermutationData.VertexShader.ConstantFunctions.FirstOrDefault(f => f.Name == "boneVectors");
+                        if (function != null)
                         {
-                            boneCount = 60;
-                        }
-                        else
-                        {
-                            boneCount = 240;
+                            boneCount = (int)function.ArraySize;
+                            useVec4Bones = function.ArraySize == function.MatrixDims;
                         }
 
                         if (renderPath == MeshRenderPath.Forward)
@@ -560,9 +552,20 @@ namespace MeshSetPlugin.Render
                             perm.PSFunctionConstants.Upload(context);
                         }
 
+                        foreach (var kvp in perm.PSResourceSlots)
+                        {
+                            context.PixelShader.SetShaderResource(kvp.Value, renderState.CurrentScreen.WhiteTextureSRV);
+                        }
                         foreach (var texConst in perm.PermutationData.PixelShader.TextureConstants)
                         {
-                            var entry = App.AssetManager.GetEbxEntry(texConst.Name);
+                            EbxAssetEntry entry = null;
+                            string name = texConst.Name;
+                            while (entry == null)
+                            {
+                                entry = App.AssetManager.GetEbxEntry(name);
+                                name = name.Remove(name.Length - 1, 1);
+                            }
+
                             var texture = renderState.TextureLibrary.LoadTextureAsset(entry.Guid);
 
                             context.PixelShader.SetShaderResource(texConst.Index, texture);
@@ -595,7 +598,7 @@ namespace MeshSetPlugin.Render
                                              && perm.PermutationData.VertexShader.ConstantFunctions.Any(f => f.Name == "worldMatrix"));
 
                         Matrix48[] boneVectors = new Matrix48[boneCount];
-                        for (int i = 0; i < boneVectors.Length; i++)
+                        for (int i = 0; i < boneCount; i++)
                         {
                             Matrix m = transform;
                             if (!useBoneVectors)
@@ -614,10 +617,22 @@ namespace MeshSetPlugin.Render
                                 Row2 = new Vector4(m.M31, m.M32, m.M33, m.M34)
                             };
                         }
+                        Vector4[] boneVectorsVec4 = new Vector4[boneCount];
+                        for (int i = 0; i < boneCount; i++)
+                        {
+                            boneVectorsVec4[i] = Vector4.One;
+                        }
 
                         if (perm.PermutationData.VertexShader.ConstantFunctions.Count > 0)
                         {
-                            perm.VSFunctionConstants.SetArray("boneVectors", boneVectors);
+                            if (useVec4Bones)
+                            {
+                                perm.VSFunctionConstants.SetArray("boneVectors", boneVectorsVec4);
+                            }
+                            else
+                            {
+                                perm.VSFunctionConstants.SetArray("boneVectors", boneVectors);
+                            }
                             perm.VSFunctionConstants.Set("worldMatrix", transform);
                             perm.VSFunctionConstants.Upload(context);
                         }

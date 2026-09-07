@@ -511,7 +511,11 @@ namespace MeshSetPlugin.Render
                 for (int i = 0; i < desc.BoundResources; i++)
                 {
                     var resourceDesc = reflection.GetResourceBindingDescription(i);
-                    VSResourceSlots[resourceDesc.Name] = resourceDesc.BindPoint;
+
+                    if (resourceDesc.Type == ShaderInputType.Texture)
+                    {
+                        VSResourceSlots[resourceDesc.Name] = resourceDesc.BindPoint;
+                    }
 
                     if (resourceDesc.Type == ShaderInputType.ConstantBuffer)
                     {
@@ -555,7 +559,11 @@ namespace MeshSetPlugin.Render
                 for (int i = 0; i < desc.BoundResources; i++)
                 {
                     var resourceDesc = reflection.GetResourceBindingDescription(i);
-                    PSResourceSlots[resourceDesc.Name] = resourceDesc.BindPoint;
+
+                    if (resourceDesc.Type == ShaderInputType.Texture)
+                    {
+                        PSResourceSlots[resourceDesc.Name] = resourceDesc.BindPoint;
+                    }
 
                     if (resourceDesc.Type == ShaderInputType.ConstantBuffer)
                     {
@@ -1566,6 +1574,9 @@ namespace MeshSetPlugin.Render
 
             foreach (var param in material.TextureParameters)
             {
+                if (param.Value.External.FileGuid == Guid.Empty)
+                    continue;
+
                 string name = param.ParameterName;
                 string value = App.AssetManager.GetEbxEntry(param.Value.External.FileGuid).Name;
 
