@@ -71,7 +71,7 @@ namespace MeshSetPlugin.ShaderData
         private static Dictionary<uint, long> shaderMapOffsets = new Dictionary<uint, long>();
 
         private string mapCachePath;
-        private const uint cacheVersion = 4;
+        private const uint cacheVersion = 5;
 
         private uint dbSize = 0;
         static bool firstTimeLoad = true;
@@ -85,7 +85,7 @@ namespace MeshSetPlugin.ShaderData
         public ShaderDb(AssetEntry asset, ILogger inLogger)
         {
             assetEntry = asset;
-            logger = inLogger ?? App.Logger;
+            logger = inLogger;
         }
 
         /// <summary>
@@ -128,18 +128,18 @@ namespace MeshSetPlugin.ShaderData
                     bool failed = false;
                     foreach (ResAssetEntry resEntry in shaderDbs)
                     {
-                        logger.Log($"Loading database: {resEntry.Name}", (progress++ / (double)dbCount) * 100.0);
+                        logger?.Log($"Loading database: {resEntry.Name}", (progress++ / (double)dbCount) * 100.0);
                         Read(resEntry);
                         if (!Loaded)
                         {
-                            logger.Log($"A shader database has failed to load");
+                            logger?.Log($"A shader database has failed to load");
                             failed = true;
                             break;
                         }
                     }
                     firstTimeLoad = failed;
 
-                    logger.Log("Writing Shader Cache");
+                    logger?.Log("Writing Shader Cache");
                     WriteShaderMapCache();
                 }
                 else
@@ -147,7 +147,7 @@ namespace MeshSetPlugin.ShaderData
                     firstTimeLoad = false;
                 }
 
-                logger.Log("Loading Shader Database");
+                logger?.Log("Loading Shader Database");
                 ReadShaderMapCache();
             }
             else
@@ -161,7 +161,7 @@ namespace MeshSetPlugin.ShaderData
                 else
                 {
                     Loaded = false;
-                    logger.Log($"Shader {assetEntry.Filename} not found in any database");
+                    logger?.Log($"Shader {assetEntry.Filename} not found in any database");
                 }
             }
         }
@@ -772,7 +772,7 @@ namespace MeshSetPlugin.ShaderData
                             break;
                         default:
                             Loaded = false;
-                            logger.Log($"Shader database version {Version} is not supported at this time");
+                            logger?.Log($"Shader database version {Version} is not supported at this time");
                             return;
                     }
 
@@ -1256,7 +1256,8 @@ namespace MeshSetPlugin.ShaderData
                     catch (Exception ex)
                     {
                         Loaded = false;
-                        logger.Log($"Encountered error building shader map in database: {db.Name}" +
+
+                        App.Logger.LogError($"Encountered error building shader map in database: {db.Name}" +
                             $"\nMessage ---\n{ex.Message}" +
                             $"\nStackTrace ---\n{ex.StackTrace}" +
                             $"\nTargetSite ---\n{ex.TargetSite}");
@@ -1335,11 +1336,20 @@ namespace MeshSetPlugin.ShaderData
                     permutation.TextureConstants.Add(tex.name);
                 }
 #endif
+
+                string name = tex.name;
+                EbxAssetEntry entry = App.AssetManager.GetEbxEntry(name);
+                while (entry == null && name.Length != 0)
+                {
+                    name = name.Remove(name.Length - 1, 1);
+                    entry = App.AssetManager.GetEbxEntry(name);
+                }
+
                 permutation.TextureConstants.Add
                 (
                     new ConstantTexture
                     {
-                        Name = tex.name,
+                        Name = name,
                         Index = tex.index,
                         nameHash = tex.nameHash
                     }

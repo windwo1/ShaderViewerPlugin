@@ -3,6 +3,7 @@ using Frosty.Core.Screens;
 using Frosty.Core.Viewport;
 using Frosty.Hash;
 using FrostySdk;
+using FrostySdk.Interfaces;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 using MeshSetPlugin.Resources;
@@ -12,6 +13,7 @@ using SharpDX.Direct3D;
 using SharpDX.Direct3D11;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -210,6 +212,8 @@ namespace MeshSetPlugin.Render
             if (renderPath == null)
                 return null;
 
+            string shaderType = ((string)renderPath.ShaderType);
+
             PermutationPair perm = null;
             if (renderPath.PermutationPairs.Any(p => p.GeometryDeclarationHash == decl.Hash))
             {
@@ -223,7 +227,7 @@ namespace MeshSetPlugin.Render
 
                 pairs = pairs.Where(p => CheckPermutationPair(p, skinningMethod));
 
-                bool forwardRendered = pairs.All(p => p.IsForwardRendered());
+                bool forwardRendered = pairs.All(p => p.IsForwardRendered()) || shaderType.Contains("Alpha");
                 bool hasDynamicEnvmap = pairs.Any(p => p.SolutionState.RenderMode == "dynamicEnvmap");
 
                 foreach (var pair in pairs)
@@ -298,7 +302,7 @@ namespace MeshSetPlugin.Render
             permutation.VSFunctionConstants = new ShaderDataCBuffer(vsFunctions);
             permutation.PSFunctionConstants = new ShaderDataCBuffer(psFunctions);
 
-            permutation.ShaderType = renderPath.ShaderType;
+            permutation.ShaderType = shaderType;
             renderSection.IsShaderValid = true;
 
             permutations[key] = permutation;
@@ -501,7 +505,7 @@ namespace MeshSetPlugin.Render
 
                         foreach (var kvp in perm.PSResourceSlots)
                         {
-                            context.PixelShader.SetShaderResource(kvp.Value, null);
+                            context.PixelShader.SetShaderResource(kvp.Value, renderState.CurrentScreen.WhiteTextureSRV);
                         }
 
                         var sampler = D3DUtils.CreateSamplerState(TextureAddressMode.Clamp);
@@ -552,20 +556,9 @@ namespace MeshSetPlugin.Render
                             perm.PSFunctionConstants.Upload(context);
                         }
 
-                        foreach (var kvp in perm.PSResourceSlots)
-                        {
-                            context.PixelShader.SetShaderResource(kvp.Value, renderState.CurrentScreen.WhiteTextureSRV);
-                        }
                         foreach (var texConst in perm.PermutationData.PixelShader.TextureConstants)
                         {
-                            EbxAssetEntry entry = null;
-                            string name = texConst.Name;
-                            while (entry == null)
-                            {
-                                entry = App.AssetManager.GetEbxEntry(name);
-                                name = name.Remove(name.Length - 1, 1);
-                            }
-
+                            EbxAssetEntry entry = App.AssetManager.GetEbxEntry(texConst.Name);
                             var texture = renderState.TextureLibrary.LoadTextureAsset(entry.Guid);
 
                             context.PixelShader.SetShaderResource(texConst.Index, texture);
@@ -575,6 +568,9 @@ namespace MeshSetPlugin.Render
                             var material = materialCollection[section.MeshSection.MaterialId];
                             foreach (var param in material.TextureParameters)
                             {
+                                if (param.Value.Type == PointerRefType.Null)
+                                    continue;
+
                                 var textures = section.Permutation.PSResourceSlots;
                                 string name = param.ParameterName;
 
@@ -637,24 +633,24 @@ namespace MeshSetPlugin.Render
                             perm.VSFunctionConstants.Upload(context);
                         }
 
-                        if (perm.VSCBufferSlots.TryGetValue("functionConstants", out int vsFunctionConstants))
+                        if (perm.VSResourceSlots.TryGetValue("functionConstants", out int vsFunctionConstants))
                             context.VertexShader.SetConstantBuffer(vsFunctionConstants, perm.VSFunctionConstants.Buffer);
 
-                        if (perm.VSCBufferSlots.TryGetValue("externalConstants", out int vsExternalConstants))
+                        if (perm.VSResourceSlots.TryGetValue("externalConstants", out int vsExternalConstants))
                             context.VertexShader.SetConstantBuffer(vsExternalConstants, perm.VSExternalConstants.Buffer);
 
-                        if (perm.PSCBufferSlots.TryGetValue("functionConstants", out int psFunctionConstants))
+                        if (perm.PSResourceSlots.TryGetValue("functionConstants", out int psFunctionConstants))
                             context.PixelShader.SetConstantBuffer(psFunctionConstants, perm.PSFunctionConstants.Buffer);
 
-                        if (perm.PSCBufferSlots.TryGetValue("externalConstants", out int psExternalConstants))
+                        if (perm.PSResourceSlots.TryGetValue("externalConstants", out int psExternalConstants))
                             context.PixelShader.SetConstantBuffer(psExternalConstants, section.PixelParameters);
 
                         if (perm.ViewConstants != null)
                         {
-                            if (perm.VSCBufferSlots.TryGetValue("viewConstants", out int vsViewConstants))
+                            if (perm.VSResourceSlots.TryGetValue("viewConstants", out int vsViewConstants))
                                 context.VertexShader.SetConstantBuffer(vsViewConstants, perm.ViewConstants.Buffer);
 
-                            if (perm.PSCBufferSlots.TryGetValue("viewConstants", out int psViewConstants))
+                            if (perm.PSResourceSlots.TryGetValue("viewConstants", out int psViewConstants))
                                 context.PixelShader.SetConstantBuffer(psViewConstants, perm.ViewConstants.Buffer);
                         }
                     }

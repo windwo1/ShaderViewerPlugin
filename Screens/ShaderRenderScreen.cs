@@ -3129,7 +3129,6 @@ namespace MeshSetPlugin.Screens
                 Viewport.Context.InputAssembler.InputLayout = null;
 
                 Viewport.Context.VertexShader.Set(vsFullscreenQuad);
-                Viewport.Context.VertexShader.SetConstantBuffer(0, commonConstants.Buffer);
 
                 globalConstants.UpdateData(Viewport.Context, new GlobalConstants()
                 {
@@ -3241,7 +3240,8 @@ namespace MeshSetPlugin.Screens
                 Viewport.Context.VertexShader.SetConstantBuffer(0, commonConstants.Buffer);
 
                 Viewport.Context.PixelShader.Set(psSelectionOutline);
-                Viewport.Context.PixelShader.SetShaderResources(0, postProcessTexture.SRV, selectionDepthTexture.SRV);
+                Viewport.Context.PixelShader.SetConstantBuffer(0, commonConstants.Buffer);
+                Viewport.Context.PixelShader.SetShaderResources(0, finalColorTexture.SRV, selectionDepthTexture.SRV);
                 Viewport.Context.PixelShader.SetSampler(0, D3DUtils.CreateSamplerState(address: TextureAddressMode.Clamp, filter: Filter.MinMagMipPoint));
 
                 Viewport.Context.Draw(6, 0);
