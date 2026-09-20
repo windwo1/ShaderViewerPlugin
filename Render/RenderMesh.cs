@@ -133,9 +133,10 @@ namespace MeshSetPlugin.Render
         public Vector4 g_instanceProceduralAnimParams;
     }
 
-    public struct ShaderDataField
+    public class ShaderDataField
     {
         public string Name;
+        public int Offset;
         public int Size;
     }
 
@@ -149,12 +150,21 @@ namespace MeshSetPlugin.Render
 
         public ShaderDataCBuffer(List<ShaderDataField> available)
         {
-            existing = available;
-
-            foreach (var field in existing)
+            int offset = 0;
+            foreach (var field in available)
             {
-                size += field.Size;
+                field.Offset = offset;
+                offset += ((field.Size + 15) / 16) * 16;
             }
+
+            existing = available;
+            size = offset;
+        }
+
+        public ShaderDataCBuffer(List<ShaderDataField> available, int bufferSize)
+        {
+            existing = available;
+            size = bufferSize;
         }
 
         public void Set<T>(string name, T value) where T : struct
@@ -523,16 +533,11 @@ namespace MeshSetPlugin.Render
                         {
                             var variable = viewConstants.GetVariable(i);
 
-                            if (variable.Description.Name.StartsWith("vc_pad"))
-                                continue;
-
-                            var size = variable.Description.Size;
-                            size = ((size + 15) / 16) * 16;
-
                             fields.Add(new ShaderDataField
                             {
                                 Name = variable.Description.Name,
-                                Size = size
+                                Offset = variable.Description.StartOffset,
+                                Size = variable.Description.Size,
                             });
                         }
 
