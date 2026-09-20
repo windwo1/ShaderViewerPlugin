@@ -28,7 +28,7 @@ namespace MeshSetPlugin
         public bool RenderShadersEnabled { get; set; } = true;
         [Category("Rendering")]
         [DisplayName("Shadows Enabled")]
-        [Description("Enableds shadows for the mesh.")]
+        [Description("Enables shadows for the mesh.")]
         public bool RenderShadowsEnabled { get; set; } = true;
         [Category("Rendering")]
         [DisplayName("Shadow Resolution")]

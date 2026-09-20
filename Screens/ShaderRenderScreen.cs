@@ -3241,7 +3241,7 @@ namespace MeshSetPlugin.Screens
 
                 Viewport.Context.PixelShader.Set(psSelectionOutline);
                 Viewport.Context.PixelShader.SetConstantBuffer(0, commonConstants.Buffer);
-                Viewport.Context.PixelShader.SetShaderResources(0, finalColorTexture.SRV, selectionDepthTexture.SRV);
+                Viewport.Context.PixelShader.SetShaderResources(0, postProcessTexture.SRV, selectionDepthTexture.SRV);
                 Viewport.Context.PixelShader.SetSampler(0, D3DUtils.CreateSamplerState(address: TextureAddressMode.Clamp, filter: Filter.MinMagMipPoint));
 
                 Viewport.Context.Draw(6, 0);

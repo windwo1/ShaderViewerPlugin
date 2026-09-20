@@ -284,7 +284,13 @@ namespace MeshSetPlugin.ShaderData
             int valueConstsCount = reader.ReadInt();
             for (int i = 0; i < valueConstsCount; i++)
             {
-                valueConsts.Add(ReadDynamic(reader));
+                dynamic val = TypeLibrary.CreateObject("Vec4");
+                val.x = reader.ReadFloat();
+                val.y = reader.ReadFloat();
+                val.z = reader.ReadFloat();
+                val.w = reader.ReadFloat();
+
+                valueConsts.Add(val);
             }
 
             var texConsts = new List<ConstantTexture>();
@@ -304,12 +310,23 @@ namespace MeshSetPlugin.ShaderData
             int externalValueConstsCount = reader.ReadInt();
             for (int i = 0; i < externalValueConstsCount; i++)
             {
+                string name = reader.ReadNullTerminatedString();
+
+                dynamic val = TypeLibrary.CreateObject("Vec4");
+                val.x = reader.ReadFloat();
+                val.y = reader.ReadFloat();
+                val.z = reader.ReadFloat();
+                val.w = reader.ReadFloat();
+
+                string type = reader.ReadNullTerminatedString();
+                bool required = reader.ReadBoolean();
+
                 externalValueConsts.Add(new ExternalValue
                 {
-                    Name = reader.ReadNullTerminatedString(),
-                    DefaultValue = ReadDynamic(reader),
-                    Type = reader.ReadNullTerminatedString(),
-                    Required = reader.ReadBoolean()
+                    Name = name,
+                    DefaultValue = val,
+                    Type = type,
+                    Required = required
                 });
             }
 
@@ -436,41 +453,6 @@ namespace MeshSetPlugin.ShaderData
 
             return permutation;
         }
-
-        private dynamic ReadDynamic(NativeReader reader)
-        {
-            string type = reader.ReadNullTerminatedString();
-
-            switch (type)
-            {
-                case "bool": return reader.ReadBoolean();
-                case "byte": return reader.ReadByte();
-                case "sbyte": return reader.ReadSByte();
-                case "double": return reader.ReadDouble();
-                case "float": return reader.ReadFloat();
-                case "int": return reader.ReadInt();
-                case "uint": return reader.ReadUInt();
-                case "long": return reader.ReadLong();
-                case "ulong": return reader.ReadULong();
-                case "short": return reader.ReadShort();
-                case "ushort": return reader.ReadUShort();
-                case "string": return reader.ReadNullTerminatedString();
-
-                case "CString": return reader.ReadNullTerminatedString();
-                case "Guid": return reader.ReadGuid();
-
-                case "FrostySdk.Ebx.Vec4":
-                    dynamic vec4 = TypeLibrary.CreateObject("Vec4");
-                    vec4.x = reader.ReadFloat();
-                    vec4.y = reader.ReadFloat();
-                    vec4.z = reader.ReadFloat();
-                    vec4.w = reader.ReadFloat();
-                    return vec4;
-
-                default:
-                    throw new NotSupportedException("Can't read dynamic type " + type);
-            }
-        }
         #endregion
 
         #region Write Cache
@@ -558,7 +540,11 @@ namespace MeshSetPlugin.ShaderData
             writer.Write(permutation.ValueConstants.Count);
             foreach (var valueConst in permutation.ValueConstants)
             {
-                WriteDynamic(writer, valueConst);
+                // always a FrostySdk.Ebx.Vec4
+                writer.Write(valueConst.x);
+                writer.Write(valueConst.y);
+                writer.Write(valueConst.z);
+                writer.Write(valueConst.w);
             }
 
             // TextureConstants (List<ConstantTexture>)
@@ -576,7 +562,13 @@ namespace MeshSetPlugin.ShaderData
             foreach (var externalValueConst in permutation.ExternalValueConstants)
             {
                 writer.WriteNullTerminatedString(externalValueConst.Name);
-                WriteDynamic(writer, externalValueConst.DefaultValue);
+
+                // always a FrostySdk.Ebx.Vec4
+                writer.Write(externalValueConst.DefaultValue.x);
+                writer.Write(externalValueConst.DefaultValue.y);
+                writer.Write(externalValueConst.DefaultValue.z);
+                writer.Write(externalValueConst.DefaultValue.w);
+
                 writer.WriteNullTerminatedString(externalValueConst.Type);
                 writer.Write(externalValueConst.Required);
             }
@@ -655,51 +647,6 @@ namespace MeshSetPlugin.ShaderData
             writer.Write(lookup.BufferFunctionBlocksIndex);
             writer.Write(lookup.DbOffset);
             writer.WriteNullTerminatedString(lookup.DbPath);
-        }
-
-        private void WriteDynamic(NativeWriter writer, dynamic value)
-        {
-            switch (value)
-            {
-                case bool boolVal: writer.Write("bool"); writer.Write(boolVal); break;
-                case byte byteVal: writer.Write("byte"); writer.Write(byteVal); break;
-                case sbyte sbyteVal: writer.Write("sbyte"); writer.Write(sbyteVal); break;
-                case double doubleVal: writer.Write("double"); writer.Write(doubleVal); break;
-                case float floatVal: writer.Write("float"); writer.Write(floatVal); break;
-                case int intVal: writer.Write("int"); writer.Write(intVal); break;
-                case uint uintVal: writer.Write("uint"); writer.Write(uintVal); break;
-                case long longVal: writer.Write("long"); writer.Write(longVal); break;
-                case ulong ulongVal: writer.Write("ulong"); writer.Write(ulongVal); break;
-                case short shortVal: writer.Write("short"); writer.Write(shortVal); break;
-                case ushort ushortVal: writer.Write("ushort"); writer.Write(ushortVal); break;
-                case string stringVal: writer.Write("string"); writer.Write(stringVal); break;
-
-                default:
-                    if (value is CString cstring)
-                    {
-                        writer.Write("CString");
-                        writer.WriteNullTerminatedString(cstring);
-                    }
-                    else if (value is Guid guid)
-                    {
-                        writer.Write("Guid");
-                        writer.Write(guid.ToByteArray());
-                    }
-                    else if (value.GetType().ToString() == "FrostySdk.Ebx.Vec4")
-                    {
-                        writer.WriteNullTerminatedString("FrostySdk.Ebx.Vec4");
-                        writer.Write(value.x);
-                        writer.Write(value.y);
-                        writer.Write(value.z);
-                        writer.Write(value.w);
-                    }
-                    else
-                    {
-                        throw new NotSupportedException("Can't write dynamic type " + value.GetType());
-                    }
-
-                    break;
-            }
         }
         #endregion
 
