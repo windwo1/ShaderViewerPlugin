@@ -1284,7 +1284,7 @@ namespace MeshSetPlugin.ShaderData
                 }
 #endif
 
-                string name = tex.name;
+                string name = tex.name ?? "";
                 EbxAssetEntry entry = App.AssetManager.GetEbxEntry(name);
                 while (entry == null && name.Length != 0)
                 {

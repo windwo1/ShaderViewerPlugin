@@ -181,6 +181,10 @@ namespace MeshSetPlugin.Render
             if (!Config.Get<bool>("RenderShadersEnabled", true))
                 return null;
 
+            if (ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsBattlefrontII ||
+                ProfilesLibrary.DataVersion >= (int)ProfileVersion.Battlefield5)
+                return null;
+
             if (shaderAsset == null)
                 return null;
 
