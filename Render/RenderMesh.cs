@@ -172,16 +172,12 @@ namespace MeshSetPlugin.Render
             if (!existing.Any(f => f.Name == name))
                 return;
 
+            var field = existing.FirstOrDefault(f => f.Name == name);
+
             fields[name] = stream =>
             {
+                stream.Position = field.Offset;
                 stream.Write(value);
-
-                var field = existing.FirstOrDefault(f => f.Name == name);
-                int padding = field.Size - Utilities.SizeOf<T>();
-                if (padding > 0)
-                {
-                    stream.WriteRange(new byte[padding]);
-                }
             };
         }
 
@@ -190,18 +186,14 @@ namespace MeshSetPlugin.Render
             if (!existing.Any(f => f.Name == name))
                 return;
 
+            var field = existing.FirstOrDefault(f => f.Name == name);
+
             fields[name] = stream =>
             {
+                stream.Position = field.Offset;
                 foreach (var value in values)
                 {
                     stream.Write(value);
-                }
-
-                var field = existing.FirstOrDefault(f => f.Name == name);
-                int padding = field.Size - (Utilities.SizeOf<T>() * values.Length);
-                if (padding > 0)
-                {
-                    stream.WriteRange(new byte[padding]);
                 }
             };
         }
@@ -541,7 +533,7 @@ namespace MeshSetPlugin.Render
                             });
                         }
 
-                        ViewConstants = new ShaderDataCBuffer(fields);
+                        ViewConstants = new ShaderDataCBuffer(fields, viewConstants.Description.Size);
                     }
                     catch (SharpDXException) { }
                 }
