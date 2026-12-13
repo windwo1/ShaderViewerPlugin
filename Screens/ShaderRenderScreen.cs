@@ -432,6 +432,17 @@ namespace MeshSetPlugin.Screens
         public Vector3 CameraPos;
     }
 
+    public struct FunctionsData
+    {
+        public Vector4 DistortionMaxValue;
+        public Vector4[] LightProbeShL2;
+        public Vector3 OutdoorLightDir;
+        public Vector3 OutdoorLightIlluminanceAndSpecularScale;
+        public Vector4 OutdoorLightKeyColorEnvmap;
+        public Vector4 OutdoorLightTopColorEnvmap;
+        public Vector4 OutdoorLightBottomColorEnvmap;
+    }
+
     public struct GlobalsData
     {
         public Vector2 VignetteScale;
@@ -724,16 +735,20 @@ namespace MeshSetPlugin.Screens
             }
         }
         public GlobalsData Globals { get; set; }
-        public float LightProbeIntensity { get; set; } = 1.0f;
+        public float LightProbeIntensity { get; set; } = 2.5f;
         public ShaderResourceView LookupTable { get; set; }
         public ShaderResourceView Skybox { get; set; }
         public Vector4[] SHLightProbe { get; set; } = new Vector4[9];
         public DebugRenderMode RenderMode { get; set; }
         public bool GroundVisible { get; set; } = true;
         public bool GridVisible { get; set; } = true;
+        public bool FPSCountEnabled { get => fpsCountEnabled; set { FPSEnabled?.Invoke(value); fpsCountEnabled = value; } }
         public float TimeScale { get; set; } = 1.0f;
-        public float MinEV100 { get; set; } = 8.0f;
+        public float MinEV100 { get; set; } = 9.0f;
         public float MaxEV100 { get; set; } = 20.0f;
+
+        public event Action<float> FPSUpdated;
+        public event Action<bool> FPSEnabled;
 
         private ShaderResourceView distantLightProbe;
         private ShaderResourceView defaultDistantLightProbe;
@@ -746,6 +761,11 @@ namespace MeshSetPlugin.Screens
         private Histogram luminanceHistogram = new Histogram(1);
         private double totalTime = 0.0;
         private double lastDeltaTime = 0.0;
+
+        private Stopwatch fpsStopwatch = Stopwatch.StartNew();
+        private int frameCount = 0;
+        private float fps = 0.0f;
+        private bool fpsCountEnabled = false;
 
         private const float NearPlane = 0.1f;
         private const float FarPlane = 1000000.0f;
@@ -788,6 +808,7 @@ namespace MeshSetPlugin.Screens
 
             GroundVisible = Config.Get<bool>("MeshSetViewerShowFloor", true);
             GridVisible = Config.Get<bool>("MeshSetViewerShowGrid", true);
+            FPSCountEnabled = Config.Get<bool>("FPSCountEnabled", false);
             //GroundVisible = Config.Get<bool>("MeshViewer", "ShowFloor", true);
             //GridVisible = Config.Get<bool>("MeshViewer", "ShowGrid", true);
         }
@@ -1276,6 +1297,8 @@ namespace MeshSetPlugin.Screens
         /// </summary>
         public override void Render()
         {
+            UpdateFPS();
+
             GFSDK_TXAA.TxaaEnabled = RenderMode == DebugRenderMode.Default && TXAAEnabled;
 
             BeginFrameActions();
@@ -1400,6 +1423,48 @@ namespace MeshSetPlugin.Screens
                 ExposureMultipliers = exposure,
                 CameraPos = camera.GetEyePt()
             };
+        }
+
+        public FunctionsData GetFunctionsData()
+        {
+            float[] topBasis = SphericalHarmonicsHelper.shEvaluateDir(Vector3.UnitY);
+            Vector4 topColor = Vector4.Zero;
+            for (int i = 0; i < 9; i++)
+            {
+                topColor += new Vector4(topBasis[i] * new Vector3(SHLightProbe[i].X, SHLightProbe[i].Y, SHLightProbe[i].Z), 1.0f);
+            }
+
+            float[] bottomBasis = SphericalHarmonicsHelper.shEvaluateDir(-Vector3.UnitY);
+            Vector4 bottomColor = Vector4.Zero;
+            for (int i = 0; i < 9; i++)
+            {
+                bottomColor += new Vector4(bottomBasis[i] * new Vector3(SHLightProbe[i].X, SHLightProbe[i].Y, SHLightProbe[i].Z), 1.0f);
+            }
+
+            return new FunctionsData
+            {
+                DistortionMaxValue = Vector4.One,
+                LightProbeShL2 = SHLightProbe,
+                OutdoorLightDir = Vector3.Normalize(SunPosition * new Vector3(-1, 1, 1)),
+                OutdoorLightIlluminanceAndSpecularScale = new Vector3(3.0f, 3.0f, 3.0f),
+                OutdoorLightKeyColorEnvmap = new Vector4(SunColor * SunIntensity / 1000.0f, 1.0f),
+                OutdoorLightTopColorEnvmap = topColor,
+                OutdoorLightBottomColorEnvmap = bottomColor
+            };
+        }
+
+        private void UpdateFPS()
+        {
+            frameCount++;
+            double elapsed = fpsStopwatch.Elapsed.TotalSeconds;
+            if (FPSCountEnabled && elapsed >= 1)
+            {
+                fps = (float)(frameCount / elapsed);
+                frameCount = 0;
+                fpsStopwatch.Restart();
+
+                FPSUpdated?.Invoke(fps);
+            }
         }
 
         public virtual List<MeshRenderInstance> CollectMeshInstances()

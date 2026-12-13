@@ -53,6 +53,10 @@ namespace MeshSetPlugin
         [Description("Determines whether or not the ground will be shown by default.")]
         public bool ShowFloor { get; set; }
         [Category("Viewer")]
+        [DisplayName("FPS Count Enabled")]
+        [Description("Determines whether or not the FPS count is enabled in the top-right corner.")]
+        public bool FPSCountEnabled { get; set; }
+        [Category("Viewer")]
         [DisplayName("Skybox Texture")]
         [Description("The texture used for the skybox.")]
         [Editor(typeof(FrostyTextureEditor))]
@@ -72,6 +76,7 @@ namespace MeshSetPlugin
         {
             ShowGrid = Config.Get<bool>("MeshSetViewerShowGrid", true);
             ShowFloor = Config.Get<bool>("MeshSetViewerShowFloor", true);
+            FPSCountEnabled = Config.Get<bool>("FPSCountEnabled", false);
             SkyboxTexture = Config.Get<string>("SkyboxTexture", "", ConfigScope.Game);
             ExportSkeletonAsset = Config.Get<string>("MeshSetExportSkeleton", "", ConfigScope.Game);
             ImportSkeletonAsset = Config.Get<string>("MeshSetImportSkeleton", "", ConfigScope.Game);
@@ -99,6 +104,7 @@ namespace MeshSetPlugin
         {
             Config.Add("MeshSetViewerShowGrid", ShowGrid);
             Config.Add("MeshSetViewerShowFloor", ShowFloor);
+            Config.Add("FPSCountEnabled", FPSCountEnabled);
             Config.Add("SkyboxTexture", SkyboxTexture, ConfigScope.Game);
             Config.Add("MeshSetExportSkeleton", ExportSkeletonAsset, ConfigScope.Game);
             Config.Add("MeshSetImportSkeleton", ImportSkeletonAsset, ConfigScope.Game);

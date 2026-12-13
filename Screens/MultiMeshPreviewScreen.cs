@@ -276,21 +276,6 @@ namespace MeshSetPlugin.Screens
                             break;
                         case "TonemapComponentData":
                             BloomStrength = (component.BloomScale.x * component.BloomScale.y * component.BloomScale.z) / 3;
-
-                            float minEv = 8.0f;
-                            float maxEv = 20.0f;
-                            if (ProfilesLibrary.DataVersion == (int)ProfileVersion.PlantsVsZombiesGardenWarfare)
-                            {
-                                minEv = component.MinExposure + 8.0f;
-                                maxEv = component.MaxExposure + 20.0f;
-                            }
-                            else
-                            {
-                                minEv = component.MinEV + 8.0f;
-                                maxEv = component.MaxEV + 20.0f;
-                            }
-                            MinEV100 = minEv;
-                            MaxEV100 = maxEv;
                             break;
                         case "ColorCorrectionComponentData":
                             if (component.ColorGradingEnable == true && component.ColorGradingTexture.Type != PointerRefType.Null)

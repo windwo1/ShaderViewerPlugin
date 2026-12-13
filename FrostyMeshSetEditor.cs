@@ -1,37 +1,39 @@
-﻿using FrostySdk.Interfaces;
+﻿using Frosty.Controls;
+using Frosty.Core;
+using Frosty.Core.Controls;
+using Frosty.Core.Controls.Editors;
+using Frosty.Core.Screens;
+using Frosty.Core.Viewport;
+using Frosty.Core.Windows;
+using Frosty.Hash;
+using FrostySdk;
+using FrostySdk.Attributes;
+using FrostySdk.Ebx;
+using FrostySdk.Interfaces;
 using FrostySdk.IO;
 using FrostySdk.Managers;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Windows;
-using System.Windows.Controls;
-using Frosty.Core.Viewport;
-using FrostySdk;
-using System.Windows.Data;
-using System.Globalization;
-using FrostySdk.Ebx;
-using Buffer = SharpDX.Direct3D11.Buffer;
-using FrostySdk.Attributes;
-using Frosty.Hash;
-using Frosty.Core.Controls;
-using Frosty.Core;
-using Frosty.Core.Controls.Editors;
-using Frosty.Core.Windows;
-using SharpDX;
-using SharpDX.Direct3D11;
-using Frosty.Core.Screens;
+using MeshSetPlugin.Editors;
 using MeshSetPlugin.Fbx;
-using System.Reflection;
-using MeshSetPlugin.Screens;
 using MeshSetPlugin.Render;
 using MeshSetPlugin.Resources;
-using MeshSetPlugin.Editors;
-using Frosty.Controls;
-using MeshMaterialCollection = MeshSetPlugin.Render.MeshMaterialCollection;
-using MeshMaterial = MeshSetPlugin.Render.MeshMaterial;
+using MeshSetPlugin.Screens;
+using SharpDX;
+using SharpDX.Direct3D11;
+using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using Buffer = SharpDX.Direct3D11.Buffer;
+using MeshMaterial = MeshSetPlugin.Render.MeshMaterial;
+using MeshMaterialCollection = MeshSetPlugin.Render.MeshMaterialCollection;
 
 namespace MeshSetPlugin
 {
@@ -223,7 +225,7 @@ namespace MeshSetPlugin
         [Editor(typeof(FrostySliderEditor))]
         [SliderMinMax(0, 1000.0f, 0.01f, 0.1f, true)]
         [EbxFieldMeta(EbxFieldType.Float32)]
-        public float LightProbeIntensity { get; set; } = 1.0f;
+        public float LightProbeIntensity { get; set; } = 2.5f;
         [Category("Scene")]
         [DisplayName("Bloom Strength")]
         [Editor(typeof(FrostySliderEditor))]
@@ -258,7 +260,7 @@ namespace MeshSetPlugin
         [Editor(typeof(FrostySliderEditor))]
         [SliderMinMax(-10.0f, 20.0f, 1.0f, 2.0f, true)]
         [EbxFieldMeta(EbxFieldType.Float32)]
-        public float MinEV100 { get; set; } = 8.0f;
+        public float MinEV100 { get; set; } = 9.0f;
 
         [Category("Camera")]
         [Editor(typeof(FrostySliderEditor))]
@@ -3291,6 +3293,7 @@ namespace MeshSetPlugin
         private const string PART_LodComboBox = "PART_LodComboBox";
         private const string PART_RenderModeComboBox = "PART_RenderModeComboBox";
         private const string PART_Renderer = "PART_Renderer";
+        private const string PART_FPSCount = "PART_FPSCount";
         private const string PART_SectionListBox = "PART_SectionListBox";
         private const string PART_DebugTextBox = "PART_DebugTextBox";
         private const string PART_VariationsListBox = "PART_VariationsListBox";
@@ -3312,6 +3315,7 @@ namespace MeshSetPlugin
         private MeshSet meshSet;
         private Guid meshGuid;
         private FrostyViewport viewport;
+        private TextBlock fpsCount;
         private MultiMeshPreviewScreen screen = new MultiMeshPreviewScreen();
         private FrostyPropertyGrid pgDetails;
         private Button extractButton;
@@ -3362,6 +3366,9 @@ namespace MeshSetPlugin
 
             viewport = GetTemplateChild(PART_Renderer) as FrostyViewport;
 
+            fpsCount = GetTemplateChild(PART_FPSCount) as TextBlock;
+            fpsCount.Visibility = screen.FPSCountEnabled ? Visibility.Visible : Visibility.Collapsed;
+
             lodComboBox = GetTemplateChild(PART_LodComboBox) as ComboBox;
             lodComboBox.SelectionChanged += LodComboBox_SelectionChanged;
 
@@ -3396,6 +3403,13 @@ namespace MeshSetPlugin
 #endif
 
             viewport.Screen = screen;
+
+            screen.FPSUpdated += fps => fpsCount.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                fpsCount.Text = fps.ToString("F0");
+            }));
+
+            screen.FPSEnabled += enabled => fpsCount.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void PgMeshSettings_OnModified(object sender, ItemModifiedEventArgs e)

@@ -51,6 +51,8 @@ namespace MeshSetPlugin.ShaderData
         ShaderGraphData graphInfo = new ShaderGraphData();
         private ShaderDb db;
 
+        private bool firstTimeLoad = true;
+
         static ShaderGraphEditor()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(ShaderGraphEditor), new FrameworkPropertyMetadata(typeof(ShaderGraphEditor)));
@@ -72,27 +74,32 @@ namespace MeshSetPlugin.ShaderData
 
         private void ShaderGraphEditor_Loaded(object sender, RoutedEventArgs e)
         {
-            List<BundleEntry> bundleEntries = new List<BundleEntry>();
-            foreach (int i in AssetEntry.Bundles)
+            if (firstTimeLoad)
             {
-                bundleEntries.Add(App.AssetManager.GetBundleEntry(i));
+                List<BundleEntry> bundleEntries = new List<BundleEntry>();
+                foreach (int i in AssetEntry.Bundles)
+                {
+                    bundleEntries.Add(App.AssetManager.GetBundleEntry(i));
+                }
+
+                db = new ShaderDb(AssetEntry, logger);
+
+                // start loading shaderdb
+                FrostyTaskWindow.Show("Loading shader databases", "", (task) =>
+                {
+                    db.Load(graphInfo);
+                });
+
+                if (db.Loaded)
+                {
+                    pgAsset.SetClass(graphInfo);
+                    logger.Log($"Loaded info for shader {AssetEntry.Filename}");
+                }
+                else
+                    logger.Log($"Shader database has failed loading");
+
+                firstTimeLoad = false;
             }
-
-            db = new ShaderDb(AssetEntry, logger);
-
-            // start loading shaderdb
-            FrostyTaskWindow.Show("Loading shader databases", "", (task) =>
-            {
-                db.Load(graphInfo);
-            });
-
-            if (db.Loaded)
-            {
-                pgAsset.SetClass(graphInfo);
-                logger.Log($"Loaded info for shader {AssetEntry.Filename}");
-            }
-            else
-                logger.Log($"Shader database has failed loading");
         }
     }
 }

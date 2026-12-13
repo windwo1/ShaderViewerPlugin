@@ -9,6 +9,7 @@ using FrostySdk.Managers;
 using MeshSetPlugin.Resources;
 using MeshSetPlugin.ShaderData;
 using SharpDX;
+using SharpDX.D3DCompiler;
 using SharpDX.Direct3D;
 using SharpDX.Direct3D11;
 using System;
@@ -29,7 +30,6 @@ namespace MeshSetPlugin.Render
         public Vector4 Row2;
     }
 
-
     public class MeshRenderLod : MeshRenderBase, IDisposable
     {
         public IEnumerable<MeshRenderSection> Sections => sections;
@@ -38,6 +38,7 @@ namespace MeshSetPlugin.Render
         private D3D11.Buffer indexBuffer;
         private SharpDX.DXGI.Format indexBufferFormat;
         private List<MeshRenderSection> sections = new List<MeshRenderSection>();
+        private List<MeshRenderSection> forwardSections = new List<MeshRenderSection>();
         private MeshSetLod meshLod;
         private MeshMaterialCollection materialCollection;
         private RenderCreateState2 renderState;
@@ -136,6 +137,8 @@ namespace MeshSetPlugin.Render
                     }
                 }
             }
+
+            UpdateForwardSections();
         }
 
         public void UpdateSectionMaterial(RenderCreateState2 state, MeshRenderSection section, MeshMaterial material)
@@ -174,8 +177,19 @@ namespace MeshSetPlugin.Render
 
                 state.ShaderLibrary.UnloadShader(oldPermutation);
             }
+
+            UpdateForwardSections();
         }
-        
+
+        private void UpdateForwardSections()
+        {
+            forwardSections.Clear();
+
+            // draw opaque objects first, then transparent objects
+            forwardSections.AddRange(sections.Where(s => s.Permutation != null && s.Permutation.ShaderType.Contains("opaque")));
+            forwardSections.AddRange(sections.Where(s => s.Permutation != null && !s.Permutation.ShaderType.Contains("opaque")));
+        }
+
         private ShaderPermutation GetCustomShader(EbxAssetEntry shaderAsset, MeshRenderSection renderSection, RenderCreateState2 state)
         {
             if (!Config.Get<bool>("RenderShadersEnabled", true))
@@ -230,6 +244,10 @@ namespace MeshSetPlugin.Render
                 }
 
                 pairs = pairs.Where(p => CheckPermutationPair(p, skinningMethod));
+                if (!pairs.Any())
+                {
+                    pairs = pairs.Where(p => CheckPermutationPair(p, skinningMethod, true));
+                }
 
                 bool forwardRendered = pairs.All(p => p.IsForwardRendered()) || shaderType.Contains("Alpha");
                 bool hasDynamicEnvmap = pairs.Any(p => p.SolutionState.RenderMode == "dynamicEnvmap");
@@ -260,6 +278,8 @@ namespace MeshSetPlugin.Render
                 renderSection.IsShaderValid = false;
                 return null;
             }
+
+            //App.Logger.Log("Chosen permutation for '" + section.Name + "': " + renderPath.PermutationPairs.IndexOf(perm));
 
             var shader = new Shader();
             shader.LoadFromData(shaderAsset.DisplayName, perm, materialCollection[section.MaterialId]);
@@ -313,7 +333,7 @@ namespace MeshSetPlugin.Render
             return permutation;
         }
 
-        private bool CheckPermutationPair(PermutationPair pair, string skinningMethod)
+        private bool CheckPermutationPair(PermutationPair pair, string skinningMethod, bool secondTry = false)
         {
             if (!ProfilesLibrary.IsLoaded(
                 ProfileVersion.PlantsVsZombiesBattleforNeighborville, 
@@ -335,6 +355,12 @@ namespace MeshSetPlugin.Render
 
             if (pair.SolutionState.RenderMode == "zOnly")
                 return false;
+
+            if (!secondTry)
+            {
+                if (pair.PixelShader.ConstantFunctions.Any(f => f.Name == "lightMapUvTransform"))
+                    return false;
+            }
 
             return true;
         }
@@ -401,19 +427,14 @@ namespace MeshSetPlugin.Render
 
             transform = Matrix.Scaling(-1, 1, 1) * transform;
 
+            var frameData = renderState.CurrentScreen.GetFrameData();
+            var functionsData = renderState.CurrentScreen.GetFunctionsData();
+
             context.InputAssembler.SetIndexBuffer(indexBuffer, indexBufferFormat, 0);
 
-            var renderedSections = new List<MeshRenderSection>();
-            if (renderPath == MeshRenderPath.Forward)
-            {
-                // draw opaque objects first, then transparent objects
-                renderedSections.AddRange(sections.Where(s => s.Permutation != null && s.Permutation.ShaderType.Contains("opaque")));
-                renderedSections.AddRange(sections.Where(s => s.Permutation != null && !s.Permutation.ShaderType.Contains("opaque")));
-            }
-            else
-            {
-                renderedSections = sections;
-            }
+            var renderedSections = renderPath == MeshRenderPath.Forward
+                ? forwardSections
+                : sections;
 
             foreach (MeshRenderSection section in renderedSections)
             {
@@ -493,7 +514,6 @@ namespace MeshSetPlugin.Render
 
                         if (perm.ViewConstants != null)
                         {
-                            var frameData = renderState.CurrentScreen.GetFrameData();
                             perm.ViewConstants.Set("time", frameData.Time);
                             perm.ViewConstants.Set("screenSize", frameData.ScreenSize);
                             perm.ViewConstants.Set("viewMatrix", frameData.ViewMatrix);
@@ -509,7 +529,14 @@ namespace MeshSetPlugin.Render
 
                         foreach (var kvp in perm.PSResourceSlots)
                         {
-                            context.PixelShader.SetShaderResource(kvp.Value, renderState.CurrentScreen.WhiteTextureSRV);
+                            if (kvp.Value.type == ShaderInputType.Texture)
+                            {
+                                context.PixelShader.SetShaderResource(kvp.Value.slot, renderState.CurrentScreen.WhiteTextureSRV);
+                            }
+                            else
+                            {
+                                context.PixelShader.SetShaderResource(kvp.Value.slot, null);
+                            }
                         }
 
                         var sampler = D3DUtils.CreateSamplerState(TextureAddressMode.Clamp);
@@ -524,38 +551,20 @@ namespace MeshSetPlugin.Render
 
                         perm.boneBuffer.Update(context, boneCount, boneMatrices.ToArray());
 
-                        if (perm.VSResourceSlots.TryGetValue("instanceVectorBuffer", out int vsBoneBuf))
-                            context.VertexShader.SetShaderResource(vsBoneBuf, perm.boneBuffer.SRV);
-                        if (perm.PSResourceSlots.TryGetValue("instanceVectorBuffer", out int psBoneBuf))
-                            context.PixelShader.SetShaderResource(psBoneBuf, perm.boneBuffer.SRV);
+                        if (perm.VSResourceSlots.TryGetValue("instanceVectorBuffer", out var vsBoneBuf))
+                            context.VertexShader.SetShaderResource(vsBoneBuf.slot, perm.boneBuffer.SRV);
+                        if (perm.PSResourceSlots.TryGetValue("instanceVectorBuffer", out var psBoneBuf))
+                            context.PixelShader.SetShaderResource(psBoneBuf.slot, perm.boneBuffer.SRV);
 
                         if (perm.PermutationData.PixelShader.ConstantFunctions.Count > 0)
                         {
-                            Vector4[] shLightProbe = renderState.CurrentScreen.SHLightProbe;
-
-                            float[] topBasis = SphericalHarmonicsHelper.shEvaluateDir(Vector3.UnitY);
-                            Vector4 topColor = Vector4.Zero;
-                            for (int i = 0; i < 9; i++)
-                            {
-                                topColor += new Vector4(topBasis[i] * new Vector3(shLightProbe[i].X, shLightProbe[i].Y, shLightProbe[i].Z), 1.0f);
-                            }
-
-                            float[] bottomBasis = SphericalHarmonicsHelper.shEvaluateDir(-Vector3.UnitY);
-                            Vector4 bottomColor = Vector4.Zero;
-                            for (int i = 0; i < 9; i++)
-                            {
-                                bottomColor += new Vector4(bottomBasis[i] * new Vector3(shLightProbe[i].X, shLightProbe[i].Y, shLightProbe[i].Z), 1.0f);
-                            }
-
-                            // idk what this is supposed to be, but some water shaders use it
-                            perm.PSFunctionConstants.Set("distortionMaxValue", Vector4.One);
-
-                            perm.PSFunctionConstants.SetArray("lightProbeShL2", renderState.CurrentScreen.SHLightProbe);
-                            perm.PSFunctionConstants.Set("outdoorLightDir", Vector3.Normalize(renderState.CurrentScreen.SunPosition * new Vector3(-1, 1, 1)));
-                            perm.PSFunctionConstants.Set("outdoorLightIlluminanceAndSpecularScale", new Vector3(3.0f, 3.0f, 3.0f));
-                            perm.PSFunctionConstants.Set("outdoorLightKeyColorEnvmap", new Vector4(renderState.CurrentScreen.SunColor * renderState.CurrentScreen.SunIntensity / 1000.0f, 1.0f));
-                            perm.PSFunctionConstants.Set("outdoorLightTopColorEnvmap", topColor);
-                            perm.PSFunctionConstants.Set("outdoorLightBottomColorEnvmap", bottomColor);
+                            perm.PSFunctionConstants.SetArray("lightProbeShL2", functionsData.LightProbeShL2);
+                            perm.PSFunctionConstants.Set("distortionMaxValue", functionsData.DistortionMaxValue);
+                            perm.PSFunctionConstants.Set("outdoorLightDir", functionsData.OutdoorLightDir);
+                            perm.PSFunctionConstants.Set("outdoorLightIlluminanceAndSpecularScale", functionsData.OutdoorLightIlluminanceAndSpecularScale);
+                            perm.PSFunctionConstants.Set("outdoorLightKeyColorEnvmap", functionsData.OutdoorLightKeyColorEnvmap);
+                            perm.PSFunctionConstants.Set("outdoorLightTopColorEnvmap", functionsData.OutdoorLightTopColorEnvmap);
+                            perm.PSFunctionConstants.Set("outdoorLightBottomColorEnvmap", functionsData.OutdoorLightBottomColorEnvmap);
                             perm.PSFunctionConstants.Set("worldMatrix", transform);
                             perm.PSFunctionConstants.Upload(context);
                         }
@@ -578,19 +587,19 @@ namespace MeshSetPlugin.Render
                                 var textures = section.Permutation.PSResourceSlots;
                                 string name = param.ParameterName;
 
-                                if (!textures.TryGetValue("texture_" + name, out int index))
+                                if (!textures.TryGetValue("texture_" + name, out var textureSlot))
                                     continue;
 
                                 var textureGuid = param.Value.External.FileGuid;
-                                context.PixelShader.SetShaderResources(index, renderState.TextureLibrary.LoadTextureAsset(textureGuid));
+                                context.PixelShader.SetShaderResources(textureSlot.slot, renderState.TextureLibrary.LoadTextureAsset(textureGuid));
                             }
                         }
 
-                        if (perm.PSResourceSlots.TryGetValue("texture_forwardShadingPreIntegratedFG", out int fgSlot))
-                            context.PixelShader.SetShaderResource(fgSlot, renderState.CurrentScreen.PreintegratedDFGTextureSRV);
+                        if (perm.PSResourceSlots.TryGetValue("texture_forwardShadingPreIntegratedFG", out var fgSlot))
+                            context.PixelShader.SetShaderResource(fgSlot.slot, renderState.CurrentScreen.PreintegratedDFGTextureSRV);
 
-                        if (perm.PSResourceSlots.TryGetValue("texture_normalBasisCubemapTexture", out int shadowSlot))
-                            context.PixelShader.SetShaderResource(shadowSlot, renderState.CurrentScreen.NormalBasisCubemapTextureSRV);
+                        if (perm.PSResourceSlots.TryGetValue("texture_normalBasisCubemapTexture", out var shadowSlot))
+                            context.PixelShader.SetShaderResource(shadowSlot.slot, renderState.CurrentScreen.NormalBasisCubemapTextureSRV);
 
                         // weird thing some shaders do, where boneVectors isnt used for bone data,
                         // and if M11 of that data is negative, everything becomes 0. for now we'll check for these shaders like this
@@ -637,25 +646,25 @@ namespace MeshSetPlugin.Render
                             perm.VSFunctionConstants.Upload(context);
                         }
 
-                        if (perm.VSResourceSlots.TryGetValue("functionConstants", out int vsFunctionConstants))
-                            context.VertexShader.SetConstantBuffer(vsFunctionConstants, perm.VSFunctionConstants.Buffer);
+                        if (perm.VSResourceSlots.TryGetValue("functionConstants", out var vsFunctionConstants))
+                            context.VertexShader.SetConstantBuffer(vsFunctionConstants.slot, perm.VSFunctionConstants.Buffer);
 
-                        if (perm.VSResourceSlots.TryGetValue("externalConstants", out int vsExternalConstants))
-                            context.VertexShader.SetConstantBuffer(vsExternalConstants, perm.VSExternalConstants.Buffer);
+                        if (perm.VSResourceSlots.TryGetValue("externalConstants", out var vsExternalConstants))
+                            context.VertexShader.SetConstantBuffer(vsExternalConstants.slot, perm.VSExternalConstants.Buffer);
 
-                        if (perm.PSResourceSlots.TryGetValue("functionConstants", out int psFunctionConstants))
-                            context.PixelShader.SetConstantBuffer(psFunctionConstants, perm.PSFunctionConstants.Buffer);
+                        if (perm.PSResourceSlots.TryGetValue("functionConstants", out var psFunctionConstants))
+                            context.PixelShader.SetConstantBuffer(psFunctionConstants.slot, perm.PSFunctionConstants.Buffer);
 
-                        if (perm.PSResourceSlots.TryGetValue("externalConstants", out int psExternalConstants))
-                            context.PixelShader.SetConstantBuffer(psExternalConstants, section.PixelParameters);
+                        if (perm.PSResourceSlots.TryGetValue("externalConstants", out var psExternalConstants))
+                            context.PixelShader.SetConstantBuffer(psExternalConstants.slot, section.PixelParameters);
 
                         if (perm.ViewConstants != null)
                         {
-                            if (perm.VSResourceSlots.TryGetValue("viewConstants", out int vsViewConstants))
-                                context.VertexShader.SetConstantBuffer(vsViewConstants, perm.ViewConstants.Buffer);
+                            if (perm.VSResourceSlots.TryGetValue("viewConstants", out var vsViewConstants))
+                                context.VertexShader.SetConstantBuffer(vsViewConstants.slot, perm.ViewConstants.Buffer);
 
-                            if (perm.PSResourceSlots.TryGetValue("viewConstants", out int psViewConstants))
-                                context.PixelShader.SetConstantBuffer(psViewConstants, perm.ViewConstants.Buffer);
+                            if (perm.PSResourceSlots.TryGetValue("viewConstants", out var psViewConstants))
+                                context.PixelShader.SetConstantBuffer(psViewConstants.slot, perm.ViewConstants.Buffer);
                         }
                     }
 

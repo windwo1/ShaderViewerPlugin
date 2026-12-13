@@ -388,7 +388,7 @@ namespace MeshSetPlugin.Resources
         public uint StartIndex { get => m_startIndex; set => m_startIndex = value; }
         public uint VertexOffset { get => m_vertexOffset; set => m_vertexOffset = value; }
         public uint VertexCount { get => m_vertexCount; set => m_vertexCount = value; }
-        public GeometryDeclarationDesc[] GeometryDeclDesc => m_geometryDeclarationDesc;
+        public GeometryDeclarationDesc[] GeometryDeclDesc { get => m_geometryDeclarationDesc; set => m_geometryDeclarationDesc = value; }
         public List<ushort> BoneList => m_boneList;
         public uint VertexStride => m_vertexStride;
         public PrimitiveType PrimitiveType => m_primitiveType;
@@ -1563,7 +1563,11 @@ namespace MeshSetPlugin.Resources
         }
         public uint NameHash { get => m_nameHash; set => m_nameHash = value; }
 
-        public int HeaderSize => BitConverter.ToUInt16(resMeta, 0x0c);
+        public uint MeshSetLayoutSize => BitConverter.ToUInt32(resMeta, 0x00);
+        public uint VertexIndexSize => BitConverter.ToUInt32(resMeta, 0x04);
+        public uint RelocationSize => BitConverter.ToUInt32(resMeta, 0x08);
+        public uint MeshSetSize => BitConverter.ToUInt16(resMeta, 0x0C);
+        public uint SubsetSize => BitConverter.ToUInt16(resMeta, 0x0E);
 
         public const int MaxLodCount = 6;
 
@@ -2094,9 +2098,9 @@ namespace MeshSetPlugin.Resources
                 writer.Write(m_unknownbfv);
             }
 
-#if FROSTY_DEVELOPER
-            Debug.Assert(writer.Position == HeaderSize);
-#endif
+//#if FROSTY_DEVELOPER
+//            Debug.Assert(writer.Position == HeaderSize);
+//#endif
 
             // lods
             int lodIdx = 0;

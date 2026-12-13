@@ -322,8 +322,8 @@ namespace MeshSetPlugin.Render
         public ConstantBuffer<ExternalConstants> VSExternalConstants;
         public ShaderDataCBuffer PSFunctionConstants;
 
-        public Dictionary<string, int> PSResourceSlots = new Dictionary<string, int>();
-        public Dictionary<string, int> VSResourceSlots = new Dictionary<string, int>();
+        public Dictionary<string, (int slot, ShaderInputType type)> PSResourceSlots = new Dictionary<string, (int slot, ShaderInputType type)>();
+        public Dictionary<string, (int slot, ShaderInputType type)> VSResourceSlots = new Dictionary<string, (int slot, ShaderInputType type)>();
 
         public int PixelConstantsSize;
         public int VertexConstantsSize;
@@ -511,7 +511,7 @@ namespace MeshSetPlugin.Render
                 for (int i = 0; i < desc.BoundResources; i++)
                 {
                     var resourceDesc = reflection.GetResourceBindingDescription(i);
-                    VSResourceSlots[resourceDesc.Name] = resourceDesc.BindPoint;
+                    VSResourceSlots[resourceDesc.Name] = (resourceDesc.BindPoint, resourceDesc.Type);
                 }
 
                 if (desc.ConstantBuffers > 0)
@@ -545,7 +545,7 @@ namespace MeshSetPlugin.Render
                 for (int i = 0; i < desc.BoundResources; i++)
                 {
                     var resourceDesc = reflection.GetResourceBindingDescription(i);
-                    PSResourceSlots[resourceDesc.Name] = resourceDesc.BindPoint;
+                    PSResourceSlots[resourceDesc.Name] = (resourceDesc.BindPoint, resourceDesc.Type);
                 }
 
                 RenderTargetCount = desc.OutputParameters;
@@ -1914,10 +1914,6 @@ namespace MeshSetPlugin.Render
                                 }
                                 byte[] vsBytecode = null;
                                 byte[] psBytecode = null;
-
-                                File.WriteAllText(path + ".generated.hlsl", shaderCode);
-
-                                System.Diagnostics.Debug.WriteLine(shaderCode);
 
                                 // try to compile the vertex shader
                                 result = ShaderBytecode.Compile(shaderCode, "VSMain", "vs_5_0", ShaderFlags.None, EffectFlags.None, macros.ToArray(), new ShaderIncludeHandler());

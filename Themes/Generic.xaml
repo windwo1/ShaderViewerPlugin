@@ -192,6 +192,11 @@
                                                         <Image Grid.Column="0" Width="14" Source="/FrostyEditor;component/Images/Grid.png"/>
                                                     </ToggleButton.Content>
                                                 </ToggleButton>
+                                                <ToggleButton Width="22" Height="22" Margin="2,0,0,0" IsChecked="{Binding Path=FPSCountEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Toggle FPS count">
+                                                    <ToggleButton.Content>
+                                                        <TextBlock Grid.Column="0" FontSize="10" Text="FPS" Foreground="White"/>
+                                                    </ToggleButton.Content>
+                                                </ToggleButton>
                                             </StackPanel>
                                         </Border>
                                         <Border Background="{StaticResource ControlBackground}" Margin="1,0,0,0">
@@ -244,6 +249,8 @@
                                 </Border>
 
                                 <core:FrostyViewport x:Name="PART_Renderer" Grid.Row="1"/>
+
+                                <TextBlock x:Name="PART_FPSCount" Grid.Row="1" Foreground="{StaticResource FontColor}" Background="#70000000" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
                         </ctrl:FrostyDockablePanel>
 
@@ -403,7 +410,7 @@
                                                 <Border BorderBrush="{StaticResource ControlBackground}" BorderThickness="0,2,0,0">
                                                     <ComboBox x:Name="PART_VariationComboBox" Padding="4,2,4,2" Margin="1" DisplayMemberPath="Name"/>
                                                 </Border>
-                                                
+
                                                 <core:FrostyPropertyGrid Grid.Row="1" x:Name="PART_Details" ClassViewVisible="True"/>
 
                                             </Grid>
