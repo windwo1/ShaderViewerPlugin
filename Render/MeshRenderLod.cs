@@ -244,10 +244,6 @@ namespace MeshSetPlugin.Render
                 }
 
                 pairs = pairs.Where(p => CheckPermutationPair(p, skinningMethod));
-                if (!pairs.Any())
-                {
-                    pairs = pairs.Where(p => CheckPermutationPair(p, skinningMethod, true));
-                }
 
                 bool forwardRendered = pairs.All(p => p.IsForwardRendered()) || shaderType.Contains("Alpha");
                 bool hasDynamicEnvmap = pairs.Any(p => p.SolutionState.RenderMode == "dynamicEnvmap");
@@ -333,7 +329,7 @@ namespace MeshSetPlugin.Render
             return permutation;
         }
 
-        private bool CheckPermutationPair(PermutationPair pair, string skinningMethod, bool secondTry = false)
+        private bool CheckPermutationPair(PermutationPair pair, string skinningMethod)
         {
             if (!ProfilesLibrary.IsLoaded(
                 ProfileVersion.PlantsVsZombiesBattleforNeighborville, 
@@ -355,12 +351,6 @@ namespace MeshSetPlugin.Render
 
             if (pair.SolutionState.RenderMode == "zOnly")
                 return false;
-
-            if (!secondTry)
-            {
-                if (pair.PixelShader.ConstantFunctions.Any(f => f.Name == "lightMapUvTransform"))
-                    return false;
-            }
 
             return true;
         }
