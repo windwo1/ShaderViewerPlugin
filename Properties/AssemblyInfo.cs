@@ -28,17 +28,14 @@ using FrostySdk.Managers;
 [assembly: XmlnsDefinition("FrostyDeveloper", "FrostyEditor.Controls")]
 #endif
 
-[assembly: PluginDisplayName("MeshSet Editor")]
-[assembly: PluginAuthor("GalaxyMan2015")]
-[assembly: PluginVersion("1.0.1.0")]
+[assembly: PluginDisplayName("MeshSet Editor (Shader Viewer Fork)")]
+[assembly: PluginAuthor("GalaxyMan2015 & Window")]
+[assembly: PluginVersion("1.0.3")]
  
 [assembly: RegisterOptionsExtension(typeof(MeshOptions))]
 [assembly: RegisterAssetDefinition("RigidMeshAsset", typeof(RigidMeshAssetDefinition))]
 [assembly: RegisterAssetDefinition("SkinnedMeshAsset", typeof(SkinnedMeshAssetDefinition))]
 [assembly: RegisterAssetDefinition("CompositeMeshAsset", typeof(CompositeMeshAssetDefinition))]
-[assembly: RegisterAssetDefinition("ShaderGraph", typeof(MeshSetPlugin.ShaderData.ShaderGraphAssetDefinition))]
-
-[assembly: RegisterStartupAction(typeof(MeshSetPlugin.ShaderData.Startup))]
 
 // slightly modified so that the sun color actually works
 [assembly: RegisterShader(ShaderType.PixelShader, "SunLight", "MeshSetPlugin.Shaders.SunLight.pso")]

@@ -333,7 +333,7 @@ namespace MeshSetPlugin.Render
         public InputLayout inputLayout;
         public List<SamplerState> pixelSamplers = new List<SamplerState>();
         public BoneBuffer boneBuffer;
-        public ShaderData.PermutationPair PermutationData;
+        public ShaderDataPlugin.PermutationPair PermutationData;
 
         private GeometryDeclarationDesc geomDecl;
         private string shaderFilename;
@@ -1493,7 +1493,7 @@ namespace MeshSetPlugin.Render
             permutations.Remove(hash);
         }
 
-        public bool LoadFromData(string shaderName, ShaderData.PermutationPair permutation, MeshMaterial material)
+        public bool LoadFromData(string shaderName, ShaderDataPlugin.PermutationPair permutation, MeshMaterial material)
         {
             GeometryDeclarationDesc geomDecl = new GeometryDeclarationDesc
             {
@@ -1509,7 +1509,7 @@ namespace MeshSetPlugin.Render
             {
                 GeometryDeclarationDesc.Element elem = new GeometryDeclarationDesc.Element();
 
-                if (element is ShaderData.VertexElement_Old oldElement)
+                if (element is ShaderDataPlugin.VertexElement_Old oldElement)
                 {
                     string usage = ((string)oldElement.Usage).Replace("VertexElementUsage_", "");
                     string format = ((string)oldElement.Format).Replace("VertexElementFormat_", "");
@@ -1521,7 +1521,7 @@ namespace MeshSetPlugin.Render
 
                     geomDecl.Streams[elem.StreamIndex].Classification = VertexElementClassification.PerVertex;
                 }
-                else if (element is ShaderData.VertexElement_New newElement)
+                else if (element is ShaderDataPlugin.VertexElement_New newElement)
                 {
                     string format = ((string)newElement.Format).Replace("VertexElementFormat_", "");
                     string classification = ((string)newElement.Classification).Replace("VertexElementClassification_", "");
@@ -1597,7 +1597,7 @@ namespace MeshSetPlugin.Render
             return true;
         }
 
-        public void UpdatePixelParameters(ShaderData.ShaderGraphPermutation permutation, ShaderPermutation perm, MeshMaterial material, string shaderName)
+        public void UpdatePixelParameters(ShaderDataPlugin.ShaderGraphPermutation permutation, ShaderPermutation perm, MeshMaterial material, string shaderName)
         {
             perm.PixelParameters.Clear();
 

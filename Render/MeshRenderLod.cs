@@ -7,7 +7,7 @@ using FrostySdk.Interfaces;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 using MeshSetPlugin.Resources;
-using MeshSetPlugin.ShaderData;
+using ShaderDataPlugin;
 using SharpDX;
 using SharpDX.D3DCompiler;
 using SharpDX.Direct3D;

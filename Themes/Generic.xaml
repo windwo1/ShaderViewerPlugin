@@ -441,19 +441,4 @@
         </Setter>
     </Style>
 
-    <!--ShaderGraphEditor-->
-    <Style TargetType="{x:Type shaderdata:ShaderGraphEditor}">
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type shaderdata:ShaderGraphEditor}">
-                    <Grid>
-                        <ctrl:FrostyDockablePanel Title="Properties" Icon="/FrostyEditor;component/Images/Properties.png">
-                            <core:FrostyPropertyGrid x:Name="PART_AssetPropertyGrid" Asset="{Binding Asset, RelativeSource={RelativeSource TemplatedParent}}" Modified="{Binding AssetModified, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
-                        </ctrl:FrostyDockablePanel>
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
 </ResourceDictionary>
